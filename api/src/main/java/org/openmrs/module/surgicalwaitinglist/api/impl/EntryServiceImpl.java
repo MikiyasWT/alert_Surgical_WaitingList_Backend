@@ -41,8 +41,19 @@ public class EntryServiceImpl extends BaseOpenmrsService implements EntryService
     }
 
     @Override
-    public List<Entry> getEntries(Patient patient, SurgeryType surgeryType, EntryStatus status, boolean includeVoided) {
-        return dao.getEntries(patient, surgeryType, status, includeVoided);
+    public List<Entry> getEntries(Patient patient, SurgeryType surgeryType, EntryStatus status, Boolean vip,
+            Date appointmentBefore, Date appointmentFrom, Date appointmentTo, boolean excludeClosed,
+            boolean includeVoided, int startIndex, int limit) {
+        return dao.getEntries(patient, surgeryType, status, vip, appointmentBefore, appointmentFrom, appointmentTo,
+                excludeClosed, includeVoided, startIndex, limit);
+    }
+
+    @Override
+    public long countEntries(Patient patient, SurgeryType surgeryType, EntryStatus status, Boolean vip,
+            Date appointmentBefore, Date appointmentFrom, Date appointmentTo, boolean excludeClosed,
+            boolean includeVoided) {
+        return dao.countEntries(patient, surgeryType, status, vip, appointmentBefore, appointmentFrom, appointmentTo,
+                excludeClosed, includeVoided);
     }
 
     @Override
@@ -50,6 +61,11 @@ public class EntryServiceImpl extends BaseOpenmrsService implements EntryService
         boolean isNew = entry.getId() == null;
         if (isNew) {
             prepareNewRequest(entry);
+        } else {
+            requireOfficer(entry);
+            if (entry.getAppointmentDate() != null) {
+                entry.setTargetDate(dateOnly(entry.getAppointmentDate()));
+            }
         }
         Entry saved = dao.save(entry);
         if (isNew) {
@@ -64,10 +80,24 @@ public class EntryServiceImpl extends BaseOpenmrsService implements EntryService
         if (consentMethod == null) {
             throw new ValidationException("Say whether consent was a fingerprint or a signature");
         }
+        requireContactsBeforeAccept(entry);
         entry.setConsentMethod(consentMethod);
         entry.setConsentOn(new Date());
         entry.setConsentBy(Context.getAuthenticatedUser());
         return changeStatus(entry, EntryStatus.ACTIVE, "Accepted (" + consentMethod.name().toLowerCase() + ")");
+    }
+
+    /** Officer must capture contacts on the request before it can become Active. */
+    private void requireContactsBeforeAccept(Entry entry) {
+        if (StringUtils.isBlank(entry.getAlternativePhone())) {
+            throw new ValidationException("Save an alternative phone before accepting");
+        }
+        if (StringUtils.isBlank(entry.getEmergencyContactName())) {
+            throw new ValidationException("Save the emergency contact name before accepting");
+        }
+        if (StringUtils.isBlank(entry.getEmergencyContactPhone())) {
+            throw new ValidationException("Save the emergency contact phone before accepting");
+        }
     }
 
     @Override

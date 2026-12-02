@@ -1,5 +1,6 @@
 package org.openmrs.module.surgicalwaitinglist.api.db;
 
+import java.util.Date;
 import java.util.List;
 
 import org.openmrs.Patient;
@@ -23,5 +24,14 @@ public interface EntryDAO {
      */
     Entry findOpenDuplicate(Patient patient, Procedure procedure, Side side);
 
-    List<Entry> getEntries(Patient patient, SurgeryType surgeryType, EntryStatus status, boolean includeVoided);
+    /**
+     * Page of entries. startIndex/limit are applied in SQL. Closed statuses can be excluded for backlog.
+     */
+    List<Entry> getEntries(Patient patient, SurgeryType surgeryType, EntryStatus status, Boolean vip,
+            Date appointmentBefore, Date appointmentFrom, Date appointmentTo, boolean excludeClosed,
+            boolean includeVoided, int startIndex, int limit);
+
+    long countEntries(Patient patient, SurgeryType surgeryType, EntryStatus status, Boolean vip,
+            Date appointmentBefore, Date appointmentFrom, Date appointmentTo, boolean excludeClosed,
+            boolean includeVoided);
 }

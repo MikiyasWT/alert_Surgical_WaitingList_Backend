@@ -3,6 +3,8 @@ package org.openmrs.module.surgicalwaitinglist.web.controller;
 import java.util.HashMap;
 import java.util.Map;
 
+import javax.servlet.http.HttpServletResponse;
+
 import org.apache.commons.lang.StringUtils;
 import org.openmrs.api.APIException;
 import org.openmrs.api.ValidationException;
@@ -11,10 +13,7 @@ import org.openmrs.module.surgicalwaitinglist.api.EntryService;
 import org.openmrs.module.surgicalwaitinglist.api.model.ConsentMethod;
 import org.openmrs.module.surgicalwaitinglist.api.model.Entry;
 import org.openmrs.module.webservices.rest.web.RestConstants;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -35,34 +34,46 @@ public class EntryActionController {
     @RequestMapping(value = "/{uuid}/accept", method = RequestMethod.POST)
     @ResponseBody
     public Map<String, Object> accept(@PathVariable("uuid") String uuid,
-            @RequestBody(required = false) Map<String, String> body) {
-        return summary(service().acceptEntry(uuid, consentMethod(body)));
+            @RequestBody(required = false) Map<String, String> body, HttpServletResponse response) {
+        try {
+            return summary(service().acceptEntry(uuid, consentMethod(body)));
+        }
+        catch (ValidationException e) {
+            return fail(response, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
+        }
+        catch (APIException e) {
+            return fail(response, HttpServletResponse.SC_FORBIDDEN, e.getMessage());
+        }
     }
 
     @RequestMapping(value = "/{uuid}/return", method = RequestMethod.POST)
     @ResponseBody
     public Map<String, Object> returnToDoctor(@PathVariable("uuid") String uuid,
-            @RequestBody(required = false) Map<String, String> body) {
-        return summary(service().returnEntry(uuid, body == null ? null : body.get("note")));
+            @RequestBody(required = false) Map<String, String> body, HttpServletResponse response) {
+        try {
+            return summary(service().returnEntry(uuid, body == null ? null : body.get("note")));
+        }
+        catch (ValidationException e) {
+            return fail(response, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
+        }
+        catch (APIException e) {
+            return fail(response, HttpServletResponse.SC_FORBIDDEN, e.getMessage());
+        }
     }
 
     @RequestMapping(value = "/{uuid}/remove", method = RequestMethod.POST)
     @ResponseBody
     public Map<String, Object> remove(@PathVariable("uuid") String uuid,
-            @RequestBody(required = false) Map<String, String> body) {
-        return summary(service().removeEntry(uuid, body == null ? null : body.get("reason")));
-    }
-
-    @ExceptionHandler(ValidationException.class)
-    @ResponseBody
-    public ResponseEntity<Map<String, Object>> invalid(ValidationException exception) {
-        return error(HttpStatus.BAD_REQUEST, exception.getMessage());
-    }
-
-    @ExceptionHandler(APIException.class)
-    @ResponseBody
-    public ResponseEntity<Map<String, Object>> forbidden(APIException exception) {
-        return error(HttpStatus.FORBIDDEN, exception.getMessage());
+            @RequestBody(required = false) Map<String, String> body, HttpServletResponse response) {
+        try {
+            return summary(service().removeEntry(uuid, body == null ? null : body.get("reason")));
+        }
+        catch (ValidationException e) {
+            return fail(response, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
+        }
+        catch (APIException e) {
+            return fail(response, HttpServletResponse.SC_FORBIDDEN, e.getMessage());
+        }
     }
 
     private static ConsentMethod consentMethod(Map<String, String> body) {
@@ -89,11 +100,12 @@ public class EntryActionController {
         return body;
     }
 
-    private static ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {
+    private static Map<String, Object> fail(HttpServletResponse response, int status, String message) {
+        response.setStatus(status);
         Map<String, Object> body = new HashMap<String, Object>();
         Map<String, String> error = new HashMap<String, String>();
         error.put("message", message);
         body.put("error", error);
-        return new ResponseEntity<Map<String, Object>>(body, status);
+        return body;
     }
 }

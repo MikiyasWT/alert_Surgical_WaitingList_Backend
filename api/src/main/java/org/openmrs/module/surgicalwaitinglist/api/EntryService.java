@@ -1,5 +1,6 @@
 package org.openmrs.module.surgicalwaitinglist.api;
 
+import java.util.Date;
 import java.util.List;
 
 import org.openmrs.Patient;
@@ -26,9 +27,18 @@ public interface EntryService extends OpenmrsService {
 
     @Transactional(readOnly = true)
     @Authorized(SwlConstants.PRIV_VIEW)
-    List<Entry> getEntries(Patient patient, SurgeryType surgeryType, EntryStatus status, boolean includeVoided);
+    List<Entry> getEntries(Patient patient, SurgeryType surgeryType, EntryStatus status, Boolean vip,
+            Date appointmentBefore, Date appointmentFrom, Date appointmentTo, boolean excludeClosed,
+            boolean includeVoided, int startIndex, int limit);
 
-    @Authorized(SwlConstants.PRIV_REQUEST)
+    @Transactional(readOnly = true)
+    @Authorized(SwlConstants.PRIV_VIEW)
+    long countEntries(Patient patient, SurgeryType surgeryType, EntryStatus status, Boolean vip,
+            Date appointmentBefore, Date appointmentFrom, Date appointmentTo, boolean excludeClosed,
+            boolean includeVoided);
+
+    /** Create (doctor) or update contact/details (officer). Status changes use accept/return/remove. */
+    @Authorized({ SwlConstants.PRIV_REQUEST, SwlConstants.PRIV_MANAGE_ELECTIVE, SwlConstants.PRIV_MANAGE_DAYCARE })
     Entry saveEntry(Entry entry);
 
     /** Requested → Active. Records how the patient consented. */

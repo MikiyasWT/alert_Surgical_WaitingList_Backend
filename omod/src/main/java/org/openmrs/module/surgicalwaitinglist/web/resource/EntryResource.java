@@ -1,6 +1,10 @@
 package org.openmrs.module.surgicalwaitinglist.web.resource;
 
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Collection;
+import java.util.Date;
 import java.util.List;
 
 import org.apache.commons.lang.StringUtils;
@@ -24,9 +28,9 @@ import org.openmrs.module.webservices.rest.web.representation.DefaultRepresentat
 import org.openmrs.module.webservices.rest.web.representation.FullRepresentation;
 import org.openmrs.module.webservices.rest.web.representation.Representation;
 import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
+import org.openmrs.module.webservices.rest.web.resource.impl.AlreadyPaged;
 import org.openmrs.module.webservices.rest.web.resource.impl.DataDelegatingCrudResource;
 import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceDescription;
-import org.openmrs.module.webservices.rest.web.resource.impl.NeedsPaging;
 import org.openmrs.module.webservices.rest.web.response.IllegalRequestException;
 import org.openmrs.module.webservices.rest.web.response.ObjectNotFoundException;
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
@@ -64,15 +68,15 @@ public class EntryResource extends DataDelegatingCrudResource<Entry> {
 
     @Override
     protected PageableResult doGetAll(RequestContext context) {
-        return new NeedsPaging<Entry>(list(context), context);
+        return page(context);
     }
 
     @Override
     protected PageableResult doSearch(RequestContext context) {
-        return new NeedsPaging<Entry>(list(context), context);
+        return page(context);
     }
 
-    private List<Entry> list(RequestContext context) {
+    private PageableResult page(RequestContext context) {
         Patient patient = null;
         String patientUuid = context.getParameter("patient");
         if (StringUtils.isNotBlank(patientUuid)) {
@@ -81,8 +85,32 @@ public class EntryResource extends DataDelegatingCrudResource<Entry> {
                 throw new ObjectNotFoundException();
             }
         }
-        return service().getEntries(patient, enumParam(context, "surgeryType", SurgeryType.class),
-                enumParam(context, "status", EntryStatus.class), context.getIncludeAll());
+
+        SurgeryType surgeryType = enumParam(context, "surgeryType", SurgeryType.class);
+        EntryStatus status = enumParam(context, "status", EntryStatus.class);
+        Boolean vip = booleanParam(context, "vip");
+        Date appointmentBefore = dateParam(context, "appointmentBefore");
+        Date appointmentFrom = dateParam(context, "appointmentFrom");
+        Date appointmentTo = dateParam(context, "appointmentTo");
+        boolean excludeClosed = "true".equalsIgnoreCase(StringUtils.trimToEmpty(context.getParameter("excludeClosed")));
+        boolean includeVoided = Boolean.TRUE.equals(context.getIncludeAll());
+
+        int startIndex = context.getStartIndex() == null ? 0 : Math.max(0, context.getStartIndex());
+        int limit = context.getLimit() == null ? 50 : Math.max(1, Math.min(context.getLimit(), 100));
+
+        // Fetch one extra row to know if a next page exists, without COUNT(*) every time.
+        List<Entry> fetched = service().getEntries(patient, surgeryType, status, vip, appointmentBefore,
+                appointmentFrom, appointmentTo, excludeClosed, includeVoided, startIndex, limit + 1);
+        boolean hasMore = fetched.size() > limit;
+        List<Entry> results = hasMore ? fetched.subList(0, limit) : fetched;
+
+        boolean wantTotal = "true".equalsIgnoreCase(StringUtils.trimToEmpty(context.getParameter("totalCount")));
+        if (wantTotal) {
+            long total = service().countEntries(patient, surgeryType, status, vip, appointmentBefore, appointmentFrom,
+                    appointmentTo, excludeClosed, includeVoided);
+            return new AlreadyPaged<Entry>(context, results, hasMore, total);
+        }
+        return new AlreadyPaged<Entry>(context, results, hasMore);
     }
 
     @Override
@@ -102,6 +130,8 @@ public class EntryResource extends DataDelegatingCrudResource<Entry> {
         }
         DelegatingResourceDescription d = new DelegatingResourceDescription();
         d.addProperty("uuid");
+        d.addProperty("entryId");
+        d.addProperty("requestNumber");
         d.addProperty("display");
         d.addProperty("patient", Representation.REF);
         d.addProperty("visit", Representation.REF);
@@ -125,6 +155,7 @@ public class EntryResource extends DataDelegatingCrudResource<Entry> {
         d.addProperty("vip");
         d.addProperty("status");
         d.addProperty("anesthesiaStatus");
+        d.addProperty("returnNote");
         d.addProperty("voided");
         if (rep instanceof FullRepresentation) {
             d.addProperty("alternativePhone");
@@ -137,6 +168,9 @@ public class EntryResource extends DataDelegatingCrudResource<Entry> {
             d.addProperty("houseNumber");
             d.addProperty("vipNote");
             d.addProperty("priority");
+            d.addProperty("consentMethod");
+            d.addProperty("consentOn");
+            d.addProperty("removalReason", Representation.REF);
             d.addProperty("auditInfo");
         }
         d.addSelfLink();
@@ -172,16 +206,57 @@ public class EntryResource extends DataDelegatingCrudResource<Entry> {
     }
 
     @Override
-    public DelegatingResourceDescription getUpdatableProperties() throws ResourceDoesNotSupportOperationException {
-        throw new ResourceDoesNotSupportOperationException("Changing a request is not available yet");
+    public DelegatingResourceDescription getUpdatableProperties() {
+        DelegatingResourceDescription d = new DelegatingResourceDescription();
+        d.addProperty("side");
+        d.addProperty("diagnosis");
+        d.addProperty("note");
+        d.addProperty("sentFrom");
+        d.addProperty("appointmentDate");
+        d.addProperty("phone");
+        d.addProperty("alternativePhone");
+        d.addProperty("emergencyContactName");
+        d.addProperty("emergencyContactPhone");
+        d.addProperty("region");
+        d.addProperty("zone");
+        d.addProperty("woreda");
+        d.addProperty("kebele");
+        d.addProperty("houseNumber");
+        d.addProperty("vip");
+        d.addProperty("vipNote");
+        d.addProperty("paymentType");
+        d.addProperty("inpatient");
+        return d;
+    }
+
+    @PropertyGetter("entryId")
+    public Integer getEntryId(Entry entry) {
+        return entry.getId();
+    }
+
+    /** Short id officers can say out loud, e.g. SWL-42. Uuid stays for APIs. */
+    @PropertyGetter("requestNumber")
+    public String getRequestNumber(Entry entry) {
+        if (entry.getId() == null) {
+            return null;
+        }
+        return "SWL-" + entry.getId();
     }
 
     @PropertyGetter("display")
     public String getDisplayString(Entry entry) {
-        if (entry.getProcedure() == null || entry.getProcedure().getName() == null) {
-            return "Surgery request";
+        String number = getRequestNumber(entry);
+        String procedure = entry.getProcedure() != null ? entry.getProcedure().getName() : null;
+        if (number != null && procedure != null) {
+            return number + " — " + procedure;
         }
-        return entry.getProcedure().getName();
+        if (number != null) {
+            return number;
+        }
+        if (procedure != null) {
+            return procedure;
+        }
+        return "Surgery request";
     }
 
     @PropertySetter("patient")
@@ -220,6 +295,20 @@ public class EntryResource extends DataDelegatingCrudResource<Entry> {
         entry.setProcedure(procedure);
     }
 
+    /**
+     * REST sends java.lang.Boolean. OpenMRS cannot convert that into a primitive boolean
+     * without this setter (fails when inpatient is true).
+     */
+    @PropertySetter("inpatient")
+    public void setInpatient(Entry entry, Boolean inpatient) {
+        entry.setInpatient(Boolean.TRUE.equals(inpatient));
+    }
+
+    @PropertySetter("vip")
+    public void setVip(Entry entry, Boolean vip) {
+        entry.setVip(Boolean.TRUE.equals(vip));
+    }
+
     private static Provider currentProvider() {
         User user = Context.getAuthenticatedUser();
         if (user == null || user.getPerson() == null) {
@@ -242,6 +331,40 @@ public class EntryResource extends DataDelegatingCrudResource<Entry> {
         }
         catch (IllegalArgumentException e) {
             throw new IllegalRequestException("Unknown " + param + " '" + value + "'");
+        }
+    }
+
+    private static Boolean booleanParam(RequestContext context, String param) {
+        String value = context.getParameter(param);
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        if ("true".equalsIgnoreCase(value.trim())) {
+            return Boolean.TRUE;
+        }
+        if ("false".equalsIgnoreCase(value.trim())) {
+            return Boolean.FALSE;
+        }
+        throw new IllegalRequestException(param + " must be true or false");
+    }
+
+    private static Date dateParam(RequestContext context, String param) {
+        String value = context.getParameter(param);
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        try {
+            Date parsed = new SimpleDateFormat("yyyy-MM-dd").parse(value.trim());
+            Calendar cal = Calendar.getInstance();
+            cal.setTime(parsed);
+            cal.set(Calendar.HOUR_OF_DAY, 0);
+            cal.set(Calendar.MINUTE, 0);
+            cal.set(Calendar.SECOND, 0);
+            cal.set(Calendar.MILLISECOND, 0);
+            return cal.getTime();
+        }
+        catch (ParseException e) {
+            throw new IllegalRequestException(param + " must be yyyy-MM-dd");
         }
     }
 }
