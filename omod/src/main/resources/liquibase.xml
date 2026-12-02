@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-2.0.xsd">
+
+    <!--
+        Database tables for the waiting list are added here as changeSets.
+        Each changeSet runs once; never edit one that has already run, add a new one instead.
+        All tables start with "swl_" (surgical waiting list).
+    -->
+
+    <!-- ===================== Piece 1: setup lists ===================== -->
+
+    <changeSet id="swl-2026-11-25-01-department" author="surgicalwaitinglist">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="swl_department"/></not>
+        </preConditions>
+        <comment>Departments that request surgery (module's own list)</comment>
+        <createTable tableName="swl_department">
+            <column name="department_id" type="int" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(255)"><constraints nullable="false" unique="true"/></column>
+            <column name="description" type="varchar(1024)"/>
+            <column name="creator" type="int"><constraints nullable="false"/></column>
+            <column name="date_created" type="datetime"><constraints nullable="false"/></column>
+            <column name="changed_by" type="int"/>
+            <column name="date_changed" type="datetime"/>
+            <column name="retired" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="retired_by" type="int"/>
+            <column name="date_retired" type="datetime"/>
+            <column name="retire_reason" type="varchar(255)"/>
+            <column name="uuid" type="char(38)"><constraints nullable="false" unique="true"/></column>
+        </createTable>
+        <addForeignKeyConstraint constraintName="swl_department_creator_fk" baseTableName="swl_department"
+                                 baseColumnNames="creator" referencedTableName="users" referencedColumnNames="user_id"/>
+        <addForeignKeyConstraint constraintName="swl_department_changed_by_fk" baseTableName="swl_department"
+                                 baseColumnNames="changed_by" referencedTableName="users" referencedColumnNames="user_id"/>
+        <addForeignKeyConstraint constraintName="swl_department_retired_by_fk" baseTableName="swl_department"
+                                 baseColumnNames="retired_by" referencedTableName="users" referencedColumnNames="user_id"/>
+    </changeSet>
+
+    <changeSet id="swl-2026-11-25-02-category" author="surgicalwaitinglist">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="swl_category"/></not>
+        </preConditions>
+        <comment>Waiting categories per surgery type, with target days</comment>
+        <createTable tableName="swl_category">
+            <column name="category_id" type="int" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(255)"><constraints nullable="false"/></column>
+            <column name="description" type="varchar(1024)"/>
+            <column name="surgery_type" type="varchar(20)"><constraints nullable="false"/></column>
+            <column name="target_days" type="int"><constraints nullable="false"/></column>
+            <column name="sort_order" type="int"/>
+            <column name="creator" type="int"><constraints nullable="false"/></column>
+            <column name="date_created" type="datetime"><constraints nullable="false"/></column>
+            <column name="changed_by" type="int"/>
+            <column name="date_changed" type="datetime"/>
+            <column name="retired" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="retired_by" type="int"/>
+            <column name="date_retired" type="datetime"/>
+            <column name="retire_reason" type="varchar(255)"/>
+            <column name="uuid" type="char(38)"><constraints nullable="false" unique="true"/></column>
+        </createTable>
+        <addUniqueConstraint constraintName="swl_category_name_type_uk" tableName="swl_category"
+                             columnNames="name, surgery_type"/>
+        <addForeignKeyConstraint constraintName="swl_category_creator_fk" baseTableName="swl_category"
+                                 baseColumnNames="creator" referencedTableName="users" referencedColumnNames="user_id"/>
+        <addForeignKeyConstraint constraintName="swl_category_changed_by_fk" baseTableName="swl_category"
+                                 baseColumnNames="changed_by" referencedTableName="users" referencedColumnNames="user_id"/>
+        <addForeignKeyConstraint constraintName="swl_category_retired_by_fk" baseTableName="swl_category"
+                                 baseColumnNames="retired_by" referencedTableName="users" referencedColumnNames="user_id"/>
+    </changeSet>
+
+    <changeSet id="swl-2026-11-25-03-procedure" author="surgicalwaitinglist">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="swl_procedure"/></not>
+        </preConditions>
+        <comment>Procedures per department, with default surgery type and category</comment>
+        <createTable tableName="swl_procedure">
+            <column name="procedure_id" type="int" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(255)"><constraints nullable="false"/></column>
+            <column name="description" type="varchar(1024)"/>
+            <column name="department_id" type="int"><constraints nullable="false"/></column>
+            <column name="default_surgery_type" type="varchar(20)"><constraints nullable="false"/></column>
+            <column name="default_category_id" type="int"/>
+            <column name="creator" type="int"><constraints nullable="false"/></column>
+            <column name="date_created" type="datetime"><constraints nullable="false"/></column>
+            <column name="changed_by" type="int"/>
+            <column name="date_changed" type="datetime"/>
+            <column name="retired" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="retired_by" type="int"/>
+            <column name="date_retired" type="datetime"/>
+            <column name="retire_reason" type="varchar(255)"/>
+            <column name="uuid" type="char(38)"><constraints nullable="false" unique="true"/></column>
+        </createTable>
+        <addUniqueConstraint constraintName="swl_procedure_name_dept_uk" tableName="swl_procedure"
+                             columnNames="name, department_id"/>
+        <addForeignKeyConstraint constraintName="swl_procedure_department_fk" baseTableName="swl_procedure"
+                                 baseColumnNames="department_id" referencedTableName="swl_department" referencedColumnNames="department_id"/>
+        <addForeignKeyConstraint constraintName="swl_procedure_category_fk" baseTableName="swl_procedure"
+                                 baseColumnNames="default_category_id" referencedTableName="swl_category" referencedColumnNames="category_id"/>
+        <addForeignKeyConstraint constraintName="swl_procedure_creator_fk" baseTableName="swl_procedure"
+                                 baseColumnNames="creator" referencedTableName="users" referencedColumnNames="user_id"/>
+        <addForeignKeyConstraint constraintName="swl_procedure_changed_by_fk" baseTableName="swl_procedure"
+                                 baseColumnNames="changed_by" referencedTableName="users" referencedColumnNames="user_id"/>
+        <addForeignKeyConstraint constraintName="swl_procedure_retired_by_fk" baseTableName="swl_procedure"
+                                 baseColumnNames="retired_by" referencedTableName="users" referencedColumnNames="user_id"/>
+    </changeSet>
+
+    <changeSet id="swl-2026-11-25-04-reason" author="surgicalwaitinglist">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="swl_reason"/></not>
+        </preConditions>
+        <comment>Coded reasons: priority, not ready, postponement, cancellation, removal</comment>
+        <createTable tableName="swl_reason">
+            <column name="reason_id" type="int" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(255)"><constraints nullable="false"/></column>
+            <column name="description" type="varchar(1024)"/>
+            <column name="reason_type" type="varchar(30)"><constraints nullable="false"/></column>
+            <column name="creator" type="int"><constraints nullable="false"/></column>
+            <column name="date_created" type="datetime"><constraints nullable="false"/></column>
+            <column name="changed_by" type="int"/>
+            <column name="date_changed" type="datetime"/>
+            <column name="retired" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="retired_by" type="int"/>
+            <column name="date_retired" type="datetime"/>
+            <column name="retire_reason" type="varchar(255)"/>
+            <column name="uuid" type="char(38)"><constraints nullable="false" unique="true"/></column>
+        </createTable>
+        <addUniqueConstraint constraintName="swl_reason_name_type_uk" tableName="swl_reason"
+                             columnNames="name, reason_type"/>
+        <addForeignKeyConstraint constraintName="swl_reason_creator_fk" baseTableName="swl_reason"
+                                 baseColumnNames="creator" referencedTableName="users" referencedColumnNames="user_id"/>
+        <addForeignKeyConstraint constraintName="swl_reason_changed_by_fk" baseTableName="swl_reason"
+                                 baseColumnNames="changed_by" referencedTableName="users" referencedColumnNames="user_id"/>
+        <addForeignKeyConstraint constraintName="swl_reason_retired_by_fk" baseTableName="swl_reason"
+                                 baseColumnNames="retired_by" referencedTableName="users" referencedColumnNames="user_id"/>
+    </changeSet>
+
+    <!-- ===================== Piece 2: the doctor's request ===================== -->
+
+    <changeSet id="swl-2026-11-30-01-entry" author="surgicalwaitinglist">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="swl_entry"/></not>
+        </preConditions>
+        <comment>One waiting-list request. Patient, visit and doctor are OpenMRS rows. Appointment date is calculated, not typed.</comment>
+        <createTable tableName="swl_entry">
+            <column name="entry_id" type="int" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="patient_id" type="int"><constraints nullable="false"/></column>
+            <column name="visit_id" type="int"/>
+            <column name="visit_type" type="varchar(50)"/>
+            <column name="is_inpatient" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="procedure_id" type="int"><constraints nullable="false"/></column>
+            <column name="department_id" type="int"><constraints nullable="false"/></column>
+            <column name="category_id" type="int"><constraints nullable="false"/></column>
+            <column name="previous_category_id" type="int"/>
+            <column name="surgery_type" type="varchar(20)"><constraints nullable="false"/></column>
+            <column name="side" type="varchar(10)"><constraints nullable="false"/></column>
+            <column name="diagnosis" type="varchar(256)"><constraints nullable="false"/></column>
+            <column name="note" type="varchar(300)"/>
+            <column name="provider_id" type="int"><constraints nullable="false"/></column>
+            <column name="sent_from" type="varchar(255)"/>
+            <column name="appointment_date" type="datetime"><constraints nullable="false"/></column>
+            <column name="requested_on" type="datetime"><constraints nullable="false"/></column>
+            <column name="listing_date" type="date"><constraints nullable="false"/></column>
+            <column name="target_date" type="date"><constraints nullable="false"/></column>
+            <column name="phone" type="varchar(20)"/>
+            <column name="alternative_phone" type="varchar(20)"/>
+            <column name="emergency_contact_name" type="varchar(120)"/>
+            <column name="emergency_contact_phone" type="varchar(20)"/>
+            <column name="region" type="varchar(48)"/>
+            <column name="zone" type="varchar(48)"/>
+            <column name="woreda" type="varchar(48)"/>
+            <column name="kebele" type="varchar(48)"/>
+            <column name="house_number" type="varchar(48)"/>
+            <column name="is_vip" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="vip_note" type="varchar(300)"/>
+            <column name="payment_type" type="varchar(50)"/>
+            <column name="priority" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="priority_reason_id" type="int"/>
+            <column name="anesthesia_status" type="varchar(20)"><constraints nullable="false"/></column>
+            <column name="status" type="varchar(40)"><constraints nullable="false"/></column>
+            <column name="return_note" type="varchar(300)"/>
+            <column name="removal_reason_id" type="int"/>
+            <column name="not_ready_reason_id" type="int"/>
+            <column name="consent_on" type="datetime"/>
+            <column name="consent_by" type="int"/>
+            <column name="consent_method" type="varchar(20)"/>
+            <column name="creator" type="int"><constraints nullable="false"/></column>
+            <column name="date_created" type="datetime"><constraints nullable="false"/></column>
+            <column name="changed_by" type="int"/>
+            <column name="date_changed" type="datetime"/>
+            <column name="voided" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="voided_by" type="int"/>
+            <column name="date_voided" type="datetime"/>
+            <column name="void_reason" type="varchar(255)"/>
+            <column name="uuid" type="char(38)"><constraints nullable="false" unique="true"/></column>
+        </createTable>
+        <createIndex tableName="swl_entry" indexName="swl_entry_patient_idx">
+            <column name="patient_id"/>
+        </createIndex>
+        <createIndex tableName="swl_entry" indexName="swl_entry_open_lookup_idx">
+            <column name="patient_id"/>
+            <column name="procedure_id"/>
+            <column name="side"/>
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="swl_entry" indexName="swl_entry_appointment_date_idx">
+            <column name="appointment_date"/>
+        </createIndex>
+        <addForeignKeyConstraint constraintName="swl_entry_patient_fk" baseTableName="swl_entry"
+                                 baseColumnNames="patient_id" referencedTableName="patient" referencedColumnNames="patient_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_visit_fk" baseTableName="swl_entry"
+                                 baseColumnNames="visit_id" referencedTableName="visit" referencedColumnNames="visit_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_procedure_fk" baseTableName="swl_entry"
+                                 baseColumnNames="procedure_id" referencedTableName="swl_procedure" referencedColumnNames="procedure_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_department_fk" baseTableName="swl_entry"
+                                 baseColumnNames="department_id" referencedTableName="swl_department" referencedColumnNames="department_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_category_fk" baseTableName="swl_entry"
+                                 baseColumnNames="category_id" referencedTableName="swl_category" referencedColumnNames="category_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_prev_category_fk" baseTableName="swl_entry"
+                                 baseColumnNames="previous_category_id" referencedTableName="swl_category" referencedColumnNames="category_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_provider_fk" baseTableName="swl_entry"
+                                 baseColumnNames="provider_id" referencedTableName="provider" referencedColumnNames="provider_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_priority_reason_fk" baseTableName="swl_entry"
+                                 baseColumnNames="priority_reason_id" referencedTableName="swl_reason" referencedColumnNames="reason_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_removal_reason_fk" baseTableName="swl_entry"
+                                 baseColumnNames="removal_reason_id" referencedTableName="swl_reason" referencedColumnNames="reason_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_not_ready_reason_fk" baseTableName="swl_entry"
+                                 baseColumnNames="not_ready_reason_id" referencedTableName="swl_reason" referencedColumnNames="reason_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_consent_by_fk" baseTableName="swl_entry"
+                                 baseColumnNames="consent_by" referencedTableName="users" referencedColumnNames="user_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_creator_fk" baseTableName="swl_entry"
+                                 baseColumnNames="creator" referencedTableName="users" referencedColumnNames="user_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_changed_by_fk" baseTableName="swl_entry"
+                                 baseColumnNames="changed_by" referencedTableName="users" referencedColumnNames="user_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_voided_by_fk" baseTableName="swl_entry"
+                                 baseColumnNames="voided_by" referencedTableName="users" referencedColumnNames="user_id"/>
+    </changeSet>
+
+    <changeSet id="swl-2026-11-30-02-entry-status-history" author="surgicalwaitinglist">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="swl_entry_status_history"/></not>
+        </preConditions>
+        <comment>One row each time an entry's status changes. The first row is the doctor's request.</comment>
+        <createTable tableName="swl_entry_status_history">
+            <column name="history_id" type="int" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="entry_id" type="int"><constraints nullable="false"/></column>
+            <column name="previous_status" type="varchar(40)"/>
+            <column name="new_status" type="varchar(40)"><constraints nullable="false"/></column>
+            <column name="reason" type="varchar(300)"/>
+            <column name="changed_by" type="int"><constraints nullable="false"/></column>
+            <column name="changed_at" type="datetime"><constraints nullable="false"/></column>
+            <column name="uuid" type="char(38)"><constraints nullable="false" unique="true"/></column>
+        </createTable>
+        <createIndex tableName="swl_entry_status_history" indexName="swl_entry_history_entry_idx">
+            <column name="entry_id"/>
+        </createIndex>
+        <addForeignKeyConstraint constraintName="swl_entry_history_entry_fk" baseTableName="swl_entry_status_history"
+                                 baseColumnNames="entry_id" referencedTableName="swl_entry" referencedColumnNames="entry_id"/>
+        <addForeignKeyConstraint constraintName="swl_entry_history_user_fk" baseTableName="swl_entry_status_history"
+                                 baseColumnNames="changed_by" referencedTableName="users" referencedColumnNames="user_id"/>
+    </changeSet>
+
+</databaseChangeLog>

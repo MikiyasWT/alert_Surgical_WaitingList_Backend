@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module configVersion="1.2">
+
+    <id>${project.parent.artifactId}</id>
+    <name>${project.parent.name}</name>
+    <version>${project.parent.version}</version>
+    <package>${project.parent.groupId}.${project.parent.artifactId}</package>
+    <author>Alert Hospital EMR team</author>
+    <description>${project.parent.description}</description>
+    <activator>${project.parent.groupId}.${project.parent.artifactId}.SurgicalWaitingListActivator</activator>
+    <require_version>${openmrsPlatformVersion}</require_version>
+
+    <require_modules>
+        <require_module version="${webservicesRestVersion}">org.openmrs.module.webservices.rest</require_module>
+    </require_modules>
+
+    <!-- Hibernate picks up the @Entity classes in this package -->
+    <packagesWithMappedClasses>${project.parent.groupId}.${project.parent.artifactId}.api.model</packagesWithMappedClasses>
+
+    <privilege>
+        <name>View Surgical Waiting List</name>
+        <description>Can view surgical waiting list entries</description>
+    </privilege>
+    <privilege>
+        <name>Manage Elective Waiting List</name>
+        <description>Can manage the elective surgical waiting list</description>
+    </privilege>
+    <privilege>
+        <name>Manage Day-care Waiting List</name>
+        <description>Can manage the day-care surgical waiting list</description>
+    </privilege>
+    <privilege>
+        <name>Manage Surgical Waiting List Setup</name>
+        <description>Can add and edit departments, categories, procedures and reason lists</description>
+    </privilege>
+    <privilege>
+        <name>Request Surgical Waiting List</name>
+        <description>Can request surgery for a patient from the clinical consultation</description>
+    </privilege>
+
+    <messages>
+        <lang>en</lang>
+        <file>messages.properties</file>
+    </messages>
+
+</module>

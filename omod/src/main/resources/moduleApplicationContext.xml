@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+           http://www.springframework.org/schema/beans/spring-beans-3.0.xsd
+           http://www.springframework.org/schema/context
+           http://www.springframework.org/schema/context/spring-context-3.0.xsd">
+
+    <!-- Picks up the validators (classes marked @Handler) -->
+    <context:component-scan base-package="org.openmrs.module.surgicalwaitinglist.api">
+        <context:include-filter type="annotation" expression="org.openmrs.annotation.Handler"/>
+    </context:component-scan>
+
+    <!-- ===== Setup lists (piece 1) ===== -->
+
+    <bean id="surgicalwaitinglist.SetupDAO"
+          class="org.openmrs.module.surgicalwaitinglist.api.db.hibernate.HibernateSetupDAO">
+        <property name="sessionFactory" ref="dbSessionFactory"/>
+    </bean>
+
+    <!-- Standard OpenMRS service pattern: transactions + privilege checks (@Authorized) + auto-filled audit fields -->
+    <bean id="surgicalwaitinglist.SetupService"
+          class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
+        <property name="transactionManager" ref="transactionManager"/>
+        <property name="target">
+            <bean class="org.openmrs.module.surgicalwaitinglist.api.impl.SetupServiceImpl">
+                <property name="dao" ref="surgicalwaitinglist.SetupDAO"/>
+            </bean>
+        </property>
+        <property name="preInterceptors" ref="serviceInterceptors"/>
+        <property name="transactionAttributeSource">
+            <bean class="org.springframework.transaction.annotation.AnnotationTransactionAttributeSource"/>
+        </property>
+    </bean>
+
+    <!-- ===== Waiting-list entry (piece 2) ===== -->
+
+    <bean id="surgicalwaitinglist.EntryDAO"
+          class="org.openmrs.module.surgicalwaitinglist.api.db.hibernate.HibernateEntryDAO">
+        <property name="sessionFactory" ref="dbSessionFactory"/>
+    </bean>
+
+    <bean id="surgicalwaitinglist.EntryService"
+          class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
+        <property name="transactionManager" ref="transactionManager"/>
+        <property name="target">
+            <bean class="org.openmrs.module.surgicalwaitinglist.api.impl.EntryServiceImpl">
+                <property name="dao" ref="surgicalwaitinglist.EntryDAO"/>
+            </bean>
+        </property>
+        <property name="preInterceptors" ref="serviceInterceptors"/>
+        <property name="transactionAttributeSource">
+            <bean class="org.springframework.transaction.annotation.AnnotationTransactionAttributeSource"/>
+        </property>
+    </bean>
+
+    <!-- OpenMRS reads only the first pair in each list, so each service needs its own bean. -->
+    <bean parent="serviceContext">
+        <property name="moduleService">
+            <list>
+                <value>org.openmrs.module.surgicalwaitinglist.api.SetupService</value>
+                <ref bean="surgicalwaitinglist.SetupService"/>
+            </list>
+        </property>
+    </bean>
+
+    <bean parent="serviceContext">
+        <property name="moduleService">
+            <list>
+                <value>org.openmrs.module.surgicalwaitinglist.api.EntryService</value>
+                <ref bean="surgicalwaitinglist.EntryService"/>
+            </list>
+        </property>
+    </bean>
+
+</beans>
