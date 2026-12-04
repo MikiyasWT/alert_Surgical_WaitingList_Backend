@@ -7,6 +7,8 @@ import java.util.UUID;
 
 import org.apache.commons.lang.StringUtils;
 import org.openmrs.Patient;
+import org.openmrs.PersonAddress;
+import org.openmrs.PersonAttribute;
 import org.openmrs.api.APIException;
 import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
@@ -212,12 +214,65 @@ public class EntryServiceImpl extends BaseOpenmrsService implements EntryService
         entry.setAppointmentDate(appointment.getTime());
         entry.setTargetDate(dateOnly(appointment.getTime()));
         entry.setListingDate(dateOnly(now));
+        capturePatientSnapshot(entry);
 
         Entry existing = dao.findOpenDuplicate(entry.getPatient(), procedure, entry.getSide());
         if (existing != null) {
             throw new ValidationException("This patient already has an open request for " + procedure.getName()
                     + " (" + entry.getSide() + ")");
         }
+    }
+
+    /**
+     * Copy sex, birthdate, phone and address from the OpenMRS patient onto the request.
+     * Officers do not edit these later; emergency contacts are filled separately.
+     */
+    private void capturePatientSnapshot(Entry entry) {
+        Patient patient = entry.getPatient();
+        if (patient == null) {
+            return;
+        }
+        if (StringUtils.isBlank(entry.getPatientSex()) && StringUtils.isNotBlank(patient.getGender())) {
+            entry.setPatientSex(patient.getGender());
+        }
+        if (entry.getPatientBirthdate() == null && patient.getBirthdate() != null) {
+            entry.setPatientBirthdate(dateOnly(patient.getBirthdate()));
+        }
+        if (StringUtils.isBlank(entry.getPhone())) {
+            String phone = personPhone(patient);
+            if (StringUtils.isNotBlank(phone)) {
+                entry.setPhone(phone.trim());
+            }
+        }
+        PersonAddress address = patient.getPersonAddress();
+        if (address != null) {
+            if (StringUtils.isBlank(entry.getRegion()) && StringUtils.isNotBlank(address.getStateProvince())) {
+                entry.setRegion(address.getStateProvince());
+            }
+            if (StringUtils.isBlank(entry.getZone()) && StringUtils.isNotBlank(address.getCountyDistrict())) {
+                entry.setZone(address.getCountyDistrict());
+            }
+            if (StringUtils.isBlank(entry.getWoreda()) && StringUtils.isNotBlank(address.getCityVillage())) {
+                entry.setWoreda(address.getCityVillage());
+            }
+            if (StringUtils.isBlank(entry.getKebele()) && StringUtils.isNotBlank(address.getAddress2())) {
+                entry.setKebele(address.getAddress2());
+            }
+            if (StringUtils.isBlank(entry.getHouseNumber()) && StringUtils.isNotBlank(address.getAddress1())) {
+                entry.setHouseNumber(address.getAddress1());
+            }
+        }
+    }
+
+    private static String personPhone(Patient patient) {
+        PersonAttribute attr = patient.getAttribute("Telephone Number");
+        if (attr == null) {
+            attr = patient.getAttribute("Phone Number");
+        }
+        if (attr == null) {
+            attr = patient.getAttribute("phoneNumber");
+        }
+        return attr != null ? attr.getValue() : null;
     }
 
     private void writeRequestedHistory(Entry entry) {

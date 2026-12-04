@@ -22,8 +22,9 @@ import org.openmrs.User;
 import org.openmrs.Visit;
 
 /**
- * One surgery request. Name, MRN, sex and date of birth stay on the OpenMRS patient.
- * The doctor does not type a date: appointmentDate is today plus the category's target days.
+ * One surgery request. Patient link stays on OpenMRS; sex/birthdate/phone/address are
+ * snapshotted onto this row when the doctor requests, and are not edited later.
+ * Appointment date is today plus the category's target days.
  */
 @Entity(name = "SwlEntry")
 @Table(name = "swl_entry")
@@ -103,6 +104,15 @@ public class Entry extends BaseOpenmrsData {
 
     @Column(name = "phone", length = 20)
     private String phone;
+
+    /** M/F (and OpenMRS gender codes) copied from the patient at request time. */
+    @Column(name = "patient_sex", length = 10)
+    private String patientSex;
+
+    /** Birth date copied from the patient at request time. Age is calculated from this. */
+    @Temporal(TemporalType.DATE)
+    @Column(name = "patient_birthdate")
+    private Date patientBirthdate;
 
     @Column(name = "alternative_phone", length = 20)
     private String alternativePhone;
@@ -335,6 +345,22 @@ public class Entry extends BaseOpenmrsData {
 
     public void setPhone(String phone) {
         this.phone = phone;
+    }
+
+    public String getPatientSex() {
+        return patientSex;
+    }
+
+    public void setPatientSex(String patientSex) {
+        this.patientSex = patientSex;
+    }
+
+    public Date getPatientBirthdate() {
+        return patientBirthdate;
+    }
+
+    public void setPatientBirthdate(Date patientBirthdate) {
+        this.patientBirthdate = patientBirthdate;
     }
 
     public String getAlternativePhone() {

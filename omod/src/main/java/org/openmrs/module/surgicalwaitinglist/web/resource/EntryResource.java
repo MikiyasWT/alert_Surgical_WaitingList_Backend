@@ -136,12 +136,10 @@ public class EntryResource extends DataDelegatingCrudResource<Entry> {
         d.addProperty("patient", Representation.REF);
         d.addProperty("visit", Representation.REF);
         d.addProperty("visitType");
-        d.addProperty("inpatient");
         d.addProperty("procedure", Representation.REF);
         d.addProperty("department", Representation.REF);
         d.addProperty("category", Representation.REF);
         d.addProperty("surgeryType");
-        d.addProperty("side");
         d.addProperty("diagnosis");
         d.addProperty("note");
         d.addProperty("provider", Representation.REF);
@@ -151,6 +149,14 @@ public class EntryResource extends DataDelegatingCrudResource<Entry> {
         d.addProperty("listingDate");
         d.addProperty("targetDate");
         d.addProperty("phone");
+        d.addProperty("patientSex");
+        d.addProperty("patientBirthdate");
+        d.addProperty("age");
+        d.addProperty("region");
+        d.addProperty("zone");
+        d.addProperty("woreda");
+        d.addProperty("kebele");
+        d.addProperty("houseNumber");
         d.addProperty("paymentType");
         d.addProperty("vip");
         d.addProperty("status");
@@ -161,11 +167,6 @@ public class EntryResource extends DataDelegatingCrudResource<Entry> {
             d.addProperty("alternativePhone");
             d.addProperty("emergencyContactName");
             d.addProperty("emergencyContactPhone");
-            d.addProperty("region");
-            d.addProperty("zone");
-            d.addProperty("woreda");
-            d.addProperty("kebele");
-            d.addProperty("houseNumber");
             d.addProperty("vipNote");
             d.addProperty("priority");
             d.addProperty("consentMethod");
@@ -207,31 +208,60 @@ public class EntryResource extends DataDelegatingCrudResource<Entry> {
 
     @Override
     public DelegatingResourceDescription getUpdatableProperties() {
+        // Request fields (diagnosis, note, sentFrom, phone, address, sex/DOB) stay as snapshotted.
         DelegatingResourceDescription d = new DelegatingResourceDescription();
-        d.addProperty("side");
-        d.addProperty("diagnosis");
-        d.addProperty("note");
-        d.addProperty("sentFrom");
         d.addProperty("appointmentDate");
-        d.addProperty("phone");
         d.addProperty("alternativePhone");
         d.addProperty("emergencyContactName");
         d.addProperty("emergencyContactPhone");
-        d.addProperty("region");
-        d.addProperty("zone");
-        d.addProperty("woreda");
-        d.addProperty("kebele");
-        d.addProperty("houseNumber");
         d.addProperty("vip");
         d.addProperty("vipNote");
         d.addProperty("paymentType");
-        d.addProperty("inpatient");
         return d;
     }
 
     @PropertyGetter("entryId")
     public Integer getEntryId(Entry entry) {
         return entry.getId();
+    }
+
+    /** Age in whole years from the snapshotted birthdate (falls back to OpenMRS patient). */
+    @PropertyGetter("age")
+    public Integer getAge(Entry entry) {
+        Date birth = entry.getPatientBirthdate();
+        if (birth == null && entry.getPatient() != null) {
+            birth = entry.getPatient().getBirthdate();
+        }
+        if (birth == null) {
+            return null;
+        }
+        Calendar born = Calendar.getInstance();
+        born.setTime(birth);
+        Calendar today = Calendar.getInstance();
+        int age = today.get(Calendar.YEAR) - born.get(Calendar.YEAR);
+        if (today.get(Calendar.DAY_OF_YEAR) < born.get(Calendar.DAY_OF_YEAR)) {
+            age--;
+        }
+        return Math.max(age, 0);
+    }
+
+    @PropertyGetter("patientSex")
+    public String getPatientSex(Entry entry) {
+        if (StringUtils.isNotBlank(entry.getPatientSex())) {
+            return entry.getPatientSex();
+        }
+        if (entry.getPatient() != null) {
+            return entry.getPatient().getGender();
+        }
+        return null;
+    }
+
+    @PropertyGetter("patientBirthdate")
+    public Date getPatientBirthdate(Entry entry) {
+        if (entry.getPatientBirthdate() != null) {
+            return entry.getPatientBirthdate();
+        }
+        return entry.getPatient() != null ? entry.getPatient().getBirthdate() : null;
     }
 
     /** Short id officers can say out loud, e.g. SWL-42. Uuid stays for APIs. */

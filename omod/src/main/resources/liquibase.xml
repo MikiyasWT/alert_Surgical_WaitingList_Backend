@@ -274,4 +274,16 @@
                                  baseColumnNames="changed_by" referencedTableName="users" referencedColumnNames="user_id"/>
     </changeSet>
 
+    <changeSet id="swl-2026-12-04-01-entry-patient-snapshot" author="surgicalwaitinglist">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="swl_entry"/>
+            <not><columnExists tableName="swl_entry" columnName="patient_sex"/></not>
+        </preConditions>
+        <comment>Snapshot sex and birthdate on the request so the waiting list keeps what was true at request time.</comment>
+        <addColumn tableName="swl_entry">
+            <column name="patient_sex" type="varchar(10)"/>
+            <column name="patient_birthdate" type="date"/>
+        </addColumn>
+    </changeSet>
+
 </databaseChangeLog>
